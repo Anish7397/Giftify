@@ -16,3 +16,8 @@ test-results/
 .ruff_cache/
 data/models/
 data/indexes/
+.docs
+NewChanges.md
+PRODUCT.md
+docs/architecture.md
+docs/artwork.md
