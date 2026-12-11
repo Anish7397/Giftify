@@ -1,0 +1,227 @@
+:root {
+  --white: oklch(100% 0 0);
+  --ink: oklch(23% .017 12);
+  --muted: oklch(47% .014 12);
+  --brand: oklch(52% .19 17);
+  --dark: oklch(43% .17 17);
+  --line: oklch(89% .008 15);
+  --soft: oklch(97% .012 16);
+  --accent: oklch(91% .05 75);
+  --serif: 'Source Serif 4 Variable', Georgia, serif;
+  font: 16px/1.5 'DM Sans Variable', sans-serif;
+  color: var(--ink);
+  background: var(--white);
+  -webkit-font-smoothing: antialiased;
+}
+* { box-sizing: border-box }
+body, h1, h2, h3, p { margin: 0 }
+body:has(dialog[open]) { overflow: hidden }
+button, input, select { font: inherit; color: inherit }
+button, select { cursor: pointer }
+button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  font-weight: 550;
+  transition: background .18s, color .18s, border-color .18s;
+}
+:focus-visible, .sort:focus-within { outline: 3px solid var(--brand); outline-offset: 3px }
+button:disabled { cursor: default; color: var(--muted) }
+svg { flex: none; stroke-width: 1.8 }
+h1, h2, h3, .logo {
+  font-family: var(--serif);
+  font-weight: 530;
+  line-height: 1.15;
+  letter-spacing: -.03em;
+  text-wrap: balance;
+}
+h2 { font-size: 2.125rem; overflow-wrap: anywhere }
+h3 { font-size: 1.6rem }
+.wrap { width: min(88%, 1260px); margin-inline: auto }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+
+header, nav, .toolbar, .actions, .shortcuts, .filters, form, .sort {
+  display: flex;
+  align-items: center;
+}
+header { height: 78px; justify-content: space-between; font-size: .95rem }
+.logo { font-weight: 680; font-size: 2.1rem; gap: 9px }
+.logo img { width: 35px; height: 35px }
+nav { gap: 38px; height: 100% }
+nav button, .saved { min-height: 42px; gap: 6px; position: relative }
+nav button.active, header button:hover, .saved.active { color: var(--brand) }
+nav button.active::after {
+  content: ''; position: absolute; bottom: 0; height: 2px;
+  inset-inline: 0; background: currentColor;
+}
+.saved { gap: 9px }
+.saved span {
+  display: grid; place-items: center; min-width: 21px; padding: 2px 5px;
+  color: var(--white); background: var(--brand); border-radius: 50%; font-size: .75rem;
+}
+#occasions {
+  position: absolute; inset: 68px auto auto 50%; transform: translateX(-28%);
+  width: min(365px, 94vw); margin: 0; padding: 12px;
+  background: var(--white); border: 1px solid var(--line);
+  border-radius: 12px; box-shadow: 0 4px 8px oklch(22% .03 20 / .09);
+}
+#occasions:popover-open { display: grid; grid-template-columns: 1fr 1fr }
+#occasions button { justify-content: start; padding-inline: 10px; border-radius: 6px }
+#occasions button:hover { background: var(--soft) }
+
+.finder {
+  text-align: center;
+  padding: 59px 16px 60px;
+  background: oklch(94% .03 5) url('/images/banner.webp') center / cover no-repeat;
+}
+h1 { font-size: 4rem; font-weight: 480; line-height: 1.1 }
+em { color: var(--brand); font-weight: 490 }
+.finder p { margin: 12px auto 28px; font-size: 1.075rem; color: oklch(37% .025 12); text-wrap: balance }
+form {
+  width: min(650px, 100%); margin-inline: auto; gap: 14px;
+  background: var(--white); color: var(--muted);
+  padding: 7px 7px 7px 22px; border-radius: 14px;
+  box-shadow: 0 6px 24px oklch(30% .075 12 / .10), 0 1px 3px oklch(30% .075 12 / .08);
+}
+form:focus-within { outline: 2px solid var(--brand); outline-offset: 2px }
+input { flex: 1; min-width: 0; outline: 0 !important; border: 0; padding: 0; color: var(--ink); background: transparent }
+input::placeholder { color: var(--muted); opacity: 1 }
+.clear { padding: 7px }
+.primary {
+  padding: 0 24px; min-height: 49px; border-radius: 9px;
+  background: var(--brand); color: var(--white); font-weight: 620;
+}
+.primary:hover { background: var(--dark) }
+.primary:active { transform: translateY(1px) }
+.shortcuts { gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 21px }
+.shortcuts button {
+  border-radius: 99px; padding: 8px 15px;
+  font-size: .875rem; font-weight: 510;
+  background: oklch(100% 0 0 / .7); border: 1px solid oklch(65% .05 10 / .22);
+}
+.shortcuts svg { color: var(--brand) }
+.shortcuts button:hover { background: var(--white); border-color: var(--brand) }
+.shortcuts button[aria-pressed=true] { color: var(--brand); border-color: currentColor; background: var(--white) }
+
+.results { padding-block: 43px 54px }
+.toolbar { justify-content: space-between; gap: 18px; margin-bottom: 24px; flex-wrap: wrap }
+.actions { gap: 12px }
+.actions button, .sort, .more, .filters select {
+  min-height: 40px; padding: 0 15px; border: 1px solid var(--line);
+  border-radius: 9px; font-size: .9rem; font-weight: 530; background: var(--white);
+}
+.sort { position: relative; gap: 9px }
+.sort select { position: absolute; inset: 0; opacity: 0; width: 100% }
+.actions button:hover, .sort:hover, .more:hover, .filters select:hover { border-color: var(--muted) }
+.actions button[aria-expanded=true] { background: var(--soft); color: var(--brand) }
+.filters { gap: 18px; margin-bottom: 24px; flex-wrap: wrap; font-size: .9rem }
+.filters label { display: flex; gap: 10px; align-items: center }
+.filters button:enabled { color: var(--brand); text-decoration: underline }
+.grid { display: grid; gap: 36px 24px; grid-template-columns: repeat(4,minmax(0,1fr)) }
+.skeleton { margin-top: 108px }
+.skeleton div { background: var(--soft); aspect-ratio: 1; border-radius: 14px }
+article { position: relative }
+.open-product { display: block; width: 100%; text-align: left; border-radius: 14px; font-weight: 400 }
+.photo { position: relative; overflow: hidden; border-radius: 14px; aspect-ratio: 1.1; background: var(--soft) }
+.photo img {
+  position: absolute; inset: 0; object-fit: cover; height: 100%; width: 100%;
+  transition: transform .32s ease-out;
+}
+.photo .pending { opacity: 0 }
+.open-product:hover img { transform: scale(1.04) }
+.icon-button {
+  position: absolute; right: 13px; top: 13px; height: 36px; width: 36px;
+  border-radius: 50%; background: var(--white);
+}
+.icon-button:hover, .heart[aria-pressed=true] { color: var(--brand); background: var(--soft) }
+.category { display: block; color: var(--muted); font-size: .825rem; margin: 15px 0 3px; font-weight: 500 }
+.product-name { font-size: 1.13rem; line-height: 1.35; font-weight: 650; letter-spacing: -.015em }
+.description {
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  color: var(--muted); margin-top: 6px; font-size: .9rem; line-height: 1.5;
+}
+strong { display: block; margin-top: 10px; font-weight: 660; font-size: 1.05rem }
+.more { display: flex; margin: 40px auto 0; padding: 12px 24px }
+.empty { text-align: center; padding: 45px 16px 64px }
+.empty svg { color: var(--brand); margin-bottom: 14px }
+.empty p { margin-top: 10px; color: var(--muted) }
+.empty button { margin-top: 24px }
+footer { padding-block: 25px; border-top: 1px solid var(--line); color: var(--muted); font-size: .875rem }
+
+dialog {
+  padding: 0; inset: 0; width: min(850px, 92%); max-height: 90dvh;
+  border: 0; border-radius: 16px; color: var(--ink);
+}
+dialog::backdrop { background: oklch(18% .02 15 / .52) }
+.detail { display: grid; grid-template-columns: 1fr 1fr; position: relative }
+.close { z-index: 1; background: var(--soft) }
+.detail .photo { aspect-ratio: auto; border-radius: 0; min-height: 385px }
+.detail small { position: absolute; bottom: 12px; left: 12px; padding: 4px 9px; background: var(--white); border-radius: 6px }
+.information { padding: 42px 32px; align-self: center }
+.information h2 { margin: 6px 0 10px }
+.information p { font-size: .95rem; margin: 18px 0 24px; color: var(--muted); white-space: pre-line }
+
+@media (max-width: 1120px) {
+  .wrap { width: 92% }
+  .finder { padding-block: 48px; background-size: max(115%, 1060px) auto }
+  h1 { font-size: 3.45rem }
+  .grid { column-gap: 18px }
+  .shortcuts button { padding-inline: 12px }
+}
+@media (max-width: 940px) {
+  .finder { background-size: max(125%, 1000px) 100%; padding-block: 42px }
+  .finder p { font-size: 1rem }
+  .grid { grid-template-columns: repeat(3,minmax(0,1fr)) }
+  form { width: min(570px, 100%) }
+  nav { gap: 24px }
+  .shortcuts { gap: 6px }
+  .shortcuts button { font-size: .81rem; padding-inline: 11px }
+}
+@media (max-width: 740px) {
+  header { height: auto; flex-wrap: wrap; padding: 12px 0 9px; font-size: .9rem }
+  .logo { font-size: 1.8rem; gap: 6px }
+  .logo img { width: 28px; height: 28px }
+  nav { order: 3; width: 100%; justify-content: center; gap: 30px; height: auto }
+  #occasions { top: 99px; transform: translateX(-50%) }
+  h1 { font-size: 2.65rem }
+  .finder { padding-block: 34px; background-size: auto 100% }
+  .finder p { max-width: 375px; margin-block: 12px 22px; font-size: .95rem }
+  .shortcuts { margin: 18px auto 0; max-width: 440px; gap: 8px }
+  .grid { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 26px 14px }
+  .results { padding-block: 30px }
+  h2 { font-size: 1.8rem }
+  .toolbar { margin-bottom: 18px; gap: 14px }
+  .actions { gap: 8px }
+  .actions button, .sort { padding-inline: 10px; font-size: .84rem; gap: 6px }
+  .detail { grid-template-columns: 1fr }
+  .detail .photo { height: 36dvh; min-height: 220px }
+  .information { padding: 8px 22px 24px }
+  .product-name { font-size: 1rem }
+  .description { font-size: .84rem }
+  .category { margin-top: 10px }
+  .photo { border-radius: 10px; aspect-ratio: 1 }
+  .heart { right: 8px; top: 8px; width: 33px; height: 33px }
+  .filters { gap: 12px }
+}
+@media (max-width: 510px) {
+  .finder { padding: 29px 14px 26px }
+  h1 { font-size: 2.55rem; max-width: 290px; margin: auto }
+  .finder p { max-width: 300px }
+  form { padding: 6px 6px 6px 12px; gap: 8px; border-radius: 11px }
+  form > svg { width: 18px }
+  form .primary { padding: 0 14px; min-height: 44px; font-size: .9rem }
+  form .primary svg { display: none }
+  .clear { padding: 4px }
+  .shortcuts button { padding: 8px 10px; gap: 5px }
+  .toolbar h2 { width: 100% }
+  .actions { width: 100%; justify-content: space-between }
+  .filters label { display: grid; grid-template-columns: 76px 1fr; width: 100% }
+  .filters select { min-width: 0 }
+}
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important }
+}
