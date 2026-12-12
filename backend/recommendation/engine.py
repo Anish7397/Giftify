@@ -126,9 +126,13 @@ class Recommender:
         # not dilute a specific preference identified by the language model.
         vectors = self.vectorizer.transform(phrases)
         lexical = (self.matrix @ vectors.T).toarray().max(axis=1)
-        dense = np.zeros(len(self.products))
-        if self.semantic:
-            dense = np.maximum.reduce([self.semantic.scores(q) for q in phrases])
+        by_phrase = (
+            np.array([self.semantic.scores(q) for q in phrases])
+            if self.semantic
+            else np.zeros((len(phrases), len(self.products)))
+        )
+        dense = by_phrase.max(axis=0)
+        best = by_phrase.argmax(axis=0)
         pool = set()
         for channel in (lexical, dense):
             order = np.argsort(-channel[eligible], kind="stable")
@@ -136,17 +140,21 @@ class Recommender:
         candidates = sorted(pool)
         logits = np.full(len(candidates), -np.inf)
         if self.reranker:
-            query = f"What is a good gift for {', '.join(phrases)}?"
-            logits = self.reranker.scores(
-                query, [self.documents[i] for i in candidates]
-            )
+            for k in np.unique(best[candidates]):
+                rows = [n for n, i in enumerate(candidates) if best[i] == k]
+                logits[rows] = self.reranker.scores(
+                    f"What is a good gift for {phrases[k]}?",
+                    [self.documents[candidates[n]] for n in rows],
+                )
 
-        # Absolute evidence keeps unrelated queries empty. Score fusion retains
-        # near-verbatim catalog matches as well as paraphrases found by the models.
-        dense_floor = max(MIN_DENSE_SIMILARITY, float(dense[eligible].max()) - 0.10)
-        # The retrieval encoder can confidently resolve a paraphrase even when the
-        # passage reranker is uncertain. Retain isolated, strong cosine matches.
-        runner_up = np.partition(dense[eligible], -2)[-2] if len(eligible) > 1 else 0
+        floors = np.maximum(
+            MIN_DENSE_SIMILARITY, by_phrase[:, eligible].max(axis=1) - 0.10
+        )
+        runners = (
+            np.partition(by_phrase[:, eligible], -2, axis=1)[:, -2]
+            if len(eligible) > 1
+            else np.zeros(len(phrases))
+        )
         scores = []
         lexical_words = set(words)
         for i, logit in zip(candidates, logits):
@@ -156,9 +164,10 @@ class Recommender:
             exact = any(
                 f" {q} " in f" {clean(self.products[i].title)} " for q in phrases
             )
-            semantic_hit = dense[i] >= dense_floor and (
+            k = best[i]
+            semantic_hit = dense[i] >= floors[k] and (
                 self.reranker is None or logit > -7
-                or (dense[i] >= .5 and dense[i] - runner_up >= .1)
+                or (dense[i] >= .5 and dense[i] - runners[k] >= .1)
             )
             if not (literal or exact or semantic_hit or logit >= MIN_PAIR_LOGIT):
                 continue

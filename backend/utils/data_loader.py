@@ -29,7 +29,7 @@ CATEGORIES = {
     "cml256swj00elma01jdp2zgfb": "Festive hampers",
     "cml258vol00eqma01a56hvc3y": "Special occasions",
 }
-
+TEST_SHOPS = {"cmlhmss4f0001rr01d43r1fuo"}
 
 def identifier(row: dict, *keys: str) -> str:
     for key in keys:
@@ -64,6 +64,7 @@ def normalize(row: dict) -> Product | None:
         or row.get("isApproved") is False
         or row.get("status", "ACTIVE") != "ACTIVE"
         or float(row.get("stock", 1) or 0) <= 0
+        or identifier(row, "vendor_id", "vendorId", "shopId") in TEST_SHOPS
     ):
         return None
 

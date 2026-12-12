@@ -8,10 +8,14 @@ Phrase = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, m
 class Intent(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
 
-    occasion: Phrase | None
-    keywords: list[Phrase] = Field(max_length=6)
-    exclude: list[Phrase] = Field(max_length=5)
-    max_price: float | None = Field(ge=0, le=1_000_000, allow_inf_nan=False)
+    # occasion: Phrase | None
+    occasion: Phrase | None = None
+    # keywords: list[Phrase] = Field(max_length=6)
+    keywords: list[Phrase] = Field(default_factory=list, max_length=6)
+    # exclude: list[Phrase] = Field(max_length=5)
+    exclude: list[Phrase] = Field(default_factory=list, max_length=5)
+    # max_price: float | None = Field(ge=0, le=1_000_000, allow_inf_nan=False)
+    max_price: float | None = Field(default=None, ge=0, le=1_000_000, allow_inf_nan=False)
 
 
 SYSTEM = """Translate a gift-shopping request into retrieval queries for an Indian catalog.

@@ -1,5 +1,6 @@
 """Restricted, server-side Grok client. Never forward catalog data or API errors."""
 
+import logging
 import os
 import time
 from threading import BoundedSemaphore
@@ -8,8 +9,8 @@ import httpx
 
 from .prompts import SYSTEM, Intent
 
-ENDPOINT = "https://api.x.ai/v1/chat/completions"
-
+# ENDPOINT = "https://api.x.ai/v1/chat/completions"
+ENDPOINT = "https://api.groq.com/openai/v1/chat/completions"
 
 class Grok:
     def __init__(self, key: str, model: str, enabled: bool = True, *, transport=None):
@@ -24,6 +25,7 @@ class Grok:
             self._state = "cursor_key"
         self._next_try = 0.0
         self._slots = BoundedSemaphore(2)
+        self._cache: dict[str, Intent] = {}
         self._client = httpx.Client(
             timeout=httpx.Timeout(12, connect=4),
             transport=transport,
@@ -35,8 +37,8 @@ class Grok:
         from backend.config import enabled
 
         return cls(
-            os.getenv("XAI_API_KEY") or os.getenv("GROKAPI", ""),
-            os.getenv("GROK_MODEL") or "grok-4.7",
+            os.getenv("GROKAPI") or os.getenv("XAI_API_KEY", ""),
+            os.getenv("GROK_MODEL") or "openai/gpt-oss-20b",
             enabled("GIFTIFY_LLM"),
         )
 
@@ -50,6 +52,9 @@ class Grok:
         self._client.close()
 
     def interpret(self, query: str) -> tuple[Intent | None, str]:
+        key = " ".join(query.casefold().split())
+        if key in self._cache:
+            return self._cache[key], "used"
         status = self.status
         if status != "ready":
             return None, status
@@ -68,6 +73,7 @@ class Grok:
                     "response_format": {"type": "json_object"},
                     "max_tokens": 650,
                     "reasoning_effort": "low",
+                    "temperature": 0,
                 },
             )
             if response.status_code >= 400:
@@ -97,11 +103,14 @@ class Grok:
                 ]
             ):
                 return None, "no_intent"
-            return intent, "used"
+            if len(self._cache) < 512:
+                self._cache[key] = intent
+                return intent, "used"
         except httpx.HTTPError:
             self._next_try = time.monotonic() + 30
             return None, "unavailable"
-        except (ValueError, KeyError, IndexError, TypeError):
+        except (ValueError, KeyError, IndexError, TypeError) as error:
+            logging.getLogger(__name__).warning("Grok parse failed: %r | %s", error, response.text)
             return None, "invalid_response"
         finally:
             self._slots.release()
