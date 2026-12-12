@@ -13,6 +13,8 @@ def status(request: Request) -> dict:
     state = request.app.state
     return {
         "semantic": state.engine.semantic is not None,
+        "reranker": state.engine.reranker is not None,
+        "catalog_vocabulary": state.engine.vocabulary is not None,
         "products": len(state.engine.products),
         "grok": state.grok.status,
         "model": state.grok.model,
@@ -23,12 +25,23 @@ def status(request: Request) -> dict:
 def recommend(request: Request, body: SearchRequest) -> Results:
     """Interpret a shopping request with Grok when enabled, then rank the local catalog."""
     engine = request.app.state.engine
-    intent, state = request.app.state.grok.interpret(body.occasion) if body.use_llm else (None, "off")
+    intent, state = (
+        request.app.state.grok.interpret(body.occasion)
+        if body.use_llm
+        else (None, "off")
+    )
     prefs = Preferences.parse(body.occasion, intent)
     matches = engine.rank(prefs)
-    return Results(occasion=body.occasion, total=len(matches), products=matches[:body.limit],
-                   semantic=engine.semantic is not None, llm_status=state,
-                   max_price=prefs.ceiling, keywords=prefs.keywords, excluded=prefs.excluded)
+    return Results(
+        occasion=body.occasion,
+        total=len(matches),
+        products=matches[: body.limit],
+        semantic=engine.semantic is not None,
+        llm_status=state,
+        max_price=prefs.ceiling,
+        keywords=prefs.keywords,
+        excluded=prefs.excluded,
+    )
 
 
 @router.get("/recommendations")
@@ -41,4 +54,6 @@ def recommendations(
     occasion = occasion.strip()
     if not occasion:
         raise HTTPException(status_code=422, detail="Enter an occasion.")
-    return recommend(request, SearchRequest(occasion=occasion, limit=limit, use_llm=False))
+    return recommend(
+        request, SearchRequest(occasion=occasion, limit=limit, use_llm=False)
+    )

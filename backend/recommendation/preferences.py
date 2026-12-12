@@ -4,14 +4,15 @@ import re
 from dataclasses import dataclass
 
 from backend.llm.prompts import Intent
-from .occasions import clean
+
+from .text import clean
 
 AMOUNT = re.compile(
     r"(?:(?:\b(?:under|below|less than|up to|upto|max(?:imum)?|within|budget(?: of)?)\s*:?\s*|<=?\s*)"
     r"(?:₹|inr|rs\.?)?\s*|(?:₹|inr\b|\brs\.?)\s*)"
-    r"(\d[\d,]*(?:\.\d+)?)\s*(k\b)?", re.I
+    r"(\d[\d,]*(?:\.\d+)?)\s*(k\b)?", re.IGNORECASE
 )
-EXCLUDE = re.compile(r"\b(?:no|without|avoid|except|excluding)\s+([a-zA-Z]+)", re.I)
+EXCLUDE = re.compile(r"\b(?:no|without|avoid|except|excluding)\s+([a-zA-Z]+)", re.IGNORECASE)
 
 
 @dataclass(frozen=True)

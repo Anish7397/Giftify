@@ -10,6 +10,7 @@ class Product(BaseModel):
     category: str
     title: str
     description: str
+    short_description: str = ""
     brand: str
     price: float | None = Field(default=None, ge=0, allow_inf_nan=False)
     images: tuple[str, ...]

@@ -23,7 +23,8 @@ test('search shows ranked cards below the input and supports no match recovery',
 })
 
 test('details, saving, persistence and removing a gift', async ({ page }) => {
-  await page.getByLabel('View Tulips').click()
+  const title = await page.locator('article .product-name').first().innerText()
+  await page.getByRole('button', { name: 'View ' + title, exact: true }).first().click()
   const dialog = page.getByRole('dialog')
   await expect(dialog).toBeVisible()
   await dialog.getByText('Save gift').click()
@@ -32,7 +33,7 @@ test('details, saving, persistence and removing a gift', async ({ page }) => {
   await page.reload()
   await page.getByText('Saved gifts').click()
   await expect(page.locator('article')).toHaveCount(1)
-  await page.getByLabel('Save Tulips').click()
+  await page.getByLabel('Save ' + title, { exact: true }).click()
   await expect(page.getByText('No saved gifts yet')).toBeVisible()
 })
 
@@ -72,6 +73,19 @@ test('request failure offers retry', async ({ page }) => {
   await page.getByText('Diwali', { exact: true }).last().click()
   await page.getByText('Try again').click()
   await expect(page.getByText('Gifts for Diwali')).toBeVisible()
+})
+
+test('shopper sees the search mode and the terms returned by Grok', async ({ page }) => {
+  await page.route('**/api/recommendations', async route => {
+    expect(route.request().method()).toBe('POST')
+    expect(route.request().postDataJSON().use_llm).toBe(true)
+    await route.fulfill({ json: { products: [], llm_status: 'used', semantic: true,
+      keywords: ['ceramics'], max_price: 800, excluded: [] } })
+  })
+  await page.getByRole('textbox', {name:'Occasion'}).fill('Studio opening')
+  await page.getByRole('button', {name:'Find gifts'}).click()
+  await expect(page.locator('.search-note')).toContainText('Grok suggested ceramics')
+  await expect(page.locator('.search-note')).toContainText('800')
 })
 
 test('capture assignment screenshots', async ({ page }) => {

@@ -1,0 +1,61 @@
+[
+  {
+    "query": "a present for an amateur astronomer",
+    "relevant": [
+      "Custom star map"
+    ]
+  },
+  {
+    "query": "a flatmate who collects houseplants",
+    "relevant": [
+      "Indoor plants & planters"
+    ]
+  },
+  {
+    "query": "sweet treats made of cocoa",
+    "relevant": [
+      "Dark chocolate",
+      "White chocolates",
+      "Luxury Chocolates"
+    ]
+  },
+  {
+    "query": "a present for a child who enjoys art",
+    "relevant": [
+      "Painting & coloring kits",
+      "Arts & craft kits"
+    ]
+  },
+  {
+    "query": "a scented gift for a relaxing evening bath",
+    "relevant": [
+      "Organic bath salts & scrubs",
+      "Lavender Candle",
+      "Self-Care Kits",
+      "Organic skincare products"
+    ]
+  },
+  {
+    "query": "a festival hamper for Deepavali",
+    "relevant": [
+      "Diwali Luxury Gift Hampers",
+      "Diwali Dry fruits hampers"
+    ]
+  },
+  {
+    "query": "a professional writing instrument for a colleague",
+    "relevant": [
+      "Fountain Pens",
+      "Executive pens",
+      "Rollerball pens",
+      "Metal pens"
+    ]
+  },
+  {
+    "query": "mugs for two people moving in together",
+    "relevant": [
+      "Couple Mugs",
+      "Housewarming Gifts"
+    ]
+  }
+]

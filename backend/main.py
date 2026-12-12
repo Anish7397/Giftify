@@ -6,8 +6,10 @@ from fastapi.staticfiles import StaticFiles
 
 from backend.config import CATALOG, FRONTEND, enabled
 from backend.llm.client import Grok
+from backend.recommendation.embeddings import Reranker
 from backend.recommendation.engine import Recommender
 from backend.recommendation.semantic_search import SemanticIndex
+from backend.recommendation.vocabulary import CatalogVocabulary
 from backend.routes import products, recommendations
 from backend.utils.data_loader import load_products
 
@@ -16,12 +18,19 @@ from backend.utils.data_loader import load_products
 async def lifespan(app: FastAPI):
     catalog = load_products(CATALOG)
     semantic = None
+    reranker = None
+    vocabulary = None
     if enabled("GIFTIFY_SEMANTIC") and catalog:
         try:
             semantic = SemanticIndex(catalog)
+            reranker = Reranker()
+            vocabulary = CatalogVocabulary(catalog)
         except (ImportError, OSError, RuntimeError, ValueError) as error:
-            logging.warning("Semantic search unavailable (%s). Run python -m backend.recommendation.embeddings", type(error).__name__)
-    app.state.engine = Recommender(catalog, semantic)
+            logging.getLogger(__name__).warning(
+                "Local model unavailable (%s). Run python -m backend.recommendation.embeddings",
+                type(error).__name__,
+            )
+    app.state.engine = Recommender(catalog, semantic, reranker, vocabulary)
     app.state.grok = Grok.from_env()
     try:
         yield

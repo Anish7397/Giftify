@@ -14,7 +14,7 @@ import {
   X,
 } from 'lucide-react'
 import { ProductCard, ProductDialog } from './components/Product'
-import { getProducts } from './services/catalog'
+import { getCatalog } from './services/catalog'
 
 const shortcuts = [
   ['Birthday', Cake],
@@ -110,7 +110,7 @@ function Finder({ value, setValue, occasion, navigate }) {
           ref={input}
           placeholder="Enter an occasion"
           value={value}
-          maxLength={100}
+          maxLength={300}
           onChange={(e) => setValue(e.target.value)}
           required
           pattern=".*\S.*"
@@ -151,7 +151,7 @@ function Finder({ value, setValue, occasion, navigate }) {
   )
 }
 
-function Collection({ view, occasion, products, saved, toggle, navigate }) {
+function Collection({ view, occasion, products, maxPrice, excluded, keywords, llmStatus, semantic, saved, toggle, navigate }) {
   const [category, setCategory] = useState('')
   const [price, setPrice] = useState('')
   const [sort, setSort] = useState('')
@@ -186,6 +186,22 @@ function Collection({ view, occasion, products, saved, toggle, navigate }) {
     setVisible(pageSize)
   }
 
+  const notes = []
+  if (view === 'search') {
+    if (llmStatus === 'used') {
+      notes.push(keywords.length ? 'Grok suggested ' + keywords.join(', ') : 'Grok interpreted your request')
+    } else {
+      notes.push(semantic ? 'Local semantic search' : 'Local text search')
+      if (llmStatus === 'cursor_key' || llmStatus === 'missing_key') {
+        notes.push('Grok requires an xAI inference key')
+      } else if (!['off', 'disabled', 'no_intent'].includes(llmStatus)) {
+        notes.push('Grok unavailable for this search')
+      }
+    }
+  }
+  if (maxPrice != null) notes.push(`Up to ₹${Number(maxPrice).toLocaleString('en-IN')}`)
+  if (excluded.length) notes.push(`Excluding ${excluded.join(', ')}`)
+
   return (
     <section className="wrap results" aria-label="Gift results">
       <div className="toolbar">
@@ -214,6 +230,9 @@ function Collection({ view, occasion, products, saved, toggle, navigate }) {
           </div>
         )}
       </div>
+      {view === 'search' && notes.length > 0 && (
+        <p className="search-note">{notes.join(' · ')}</p>
+      )}
       {filters && items.length > 0 && (
         <div className="filters">
           <label>
@@ -318,7 +337,7 @@ function Collection({ view, occasion, products, saved, toggle, navigate }) {
 export default function App() {
   const [value, setValue] = useState('')
   const [request, setRequest] = useState({ view: 'discover', occasion: '' })
-  const [products, setProducts] = useState(null)
+  const [catalog, setCatalog] = useState(null)
   const [error, setError] = useState(false)
   const [saved, setSaved] = useState(readSaved)
   const { view, occasion } = request
@@ -326,15 +345,15 @@ export default function App() {
   function navigate(view, occasion = '') {
     setValue(occasion)
     setError(false)
-    setProducts(null)
+    setCatalog(null)
     setRequest({ view, occasion })
   }
 
   useEffect(() => {
     const controller = new AbortController()
-    getProducts(request.occasion, controller.signal)
+    getCatalog(request.occasion, controller.signal)
       .then((data) => {
-        if (!controller.signal.aborted) setProducts(data)
+        if (!controller.signal.aborted) setCatalog(data)
       })
       .catch(() => {
         if (!controller.signal.aborted) setError(true)
@@ -364,8 +383,20 @@ export default function App() {
               Try again
             </button>
           </div>
-        ) : products ? (
-          <Collection {...{ view, occasion, products, saved, toggle, navigate }} />
+        ) : catalog ? (
+          <Collection
+            view={view}
+            occasion={occasion}
+            products={catalog.products}
+            maxPrice={catalog.maxPrice}
+            keywords={catalog.keywords}
+            llmStatus={catalog.llmStatus}
+            semantic={catalog.semantic}
+            excluded={catalog.excluded}
+            saved={saved}
+            toggle={toggle}
+            navigate={navigate}
+          />
         ) : (
           <div className="wrap grid skeleton" role="status" aria-label="Loading gifts">
             <div />

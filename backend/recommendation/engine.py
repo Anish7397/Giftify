@@ -1,115 +1,169 @@
-"""Combine lexical and dense similarity, intent, occasion cues and diversity."""
+"""Catalog-fitted lexical retrieval, dense retrieval and learned pairwise scoring."""
 
-from collections import Counter
+from collections import Counter, defaultdict
+from itertools import zip_longest
 
-from sklearn.feature_extraction.text import TfidfVectorizer
+import numpy as np
+from sklearn.feature_extraction.text import ENGLISH_STOP_WORDS, TfidfVectorizer
 
 from backend.schemas import Product
 
-from .occasions import clean, contains, expand
+from .embeddings import Reranker
 from .preferences import Preferences
 from .semantic_search import SemanticIndex
+from .text import clean
+from .vocabulary import CatalogVocabulary
 
-FILLER = {
+# Generic shopping words carry no product/occasion meaning on their own.
+STOP_WORDS = ENGLISH_STOP_WORDS | {
     "gift",
     "gifts",
-    "ideas",
     "idea",
-    "for",
-    "the",
-    "a",
-    "an",
-    "my",
-    "on",
-    "day",
-    "happy",
-    "party",
+    "ideas",
     "occasion",
-    "please",
     "suggest",
-    "best",
-    "to",
-    "and",
-    "of",
 }
+CANDIDATES_PER_CHANNEL = 24
+MIN_DENSE_SIMILARITY = 0.38
+MIN_PAIR_LOGIT = -4.0
 
 
 class Recommender:
-    def __init__(self, products: list[Product], semantic: SemanticIndex | None = None):
+    def __init__(
+        self,
+        products: list[Product],
+        semantic: SemanticIndex | None = None,
+        reranker: Reranker | None = None,
+        vocabulary: CatalogVocabulary | None = None,
+    ):
         self.products = products
         self.semantic = semantic
-        self.titles = [clean(p.title) for p in products]
+        self.reranker = reranker
+        self.vocabulary = vocabulary
+        self.labels = [clean(f"{p.title} {p.category}") for p in products]
+        repeated = Counter(p.short_description for p in products)
         self.documents = [
-            clean(f"{p.title} {p.title} {p.category} {p.description} {p.brand}")
+            ". ".join(
+                dict.fromkeys(
+                    filter(
+                        None,
+                        (
+                            p.title,
+                            p.category,
+                            p.description,
+                            p.short_description
+                            if repeated[p.short_description] == 1
+                            else "",
+                            p.brand,
+                        ),
+                    )
+                )
+            )
             for p in products
         ]
-        self.vectorizer = TfidfVectorizer(ngram_range=(1, 2), sublinear_tf=True)
+        self.vectorizer = TfidfVectorizer(
+            ngram_range=(1, 2), sublinear_tf=True, token_pattern=r"(?u)\b\w+\b"
+        )
         if products:
-            self.matrix = self.vectorizer.fit_transform(self.documents)
+            self.matrix = self.vectorizer.fit_transform(
+                clean(f"{p.title} {doc}") or "product"
+                for p, doc in zip(products, self.documents)
+            )
+
+    def featured(self) -> list[Product]:
+        """Interleave typical products from each catalog category."""
+        groups = defaultdict(list)
+        for i, product in enumerate(self.products):
+            groups[product.category].append(i)
+        shelves = []
+        for positions in groups.values():
+            rows = self.matrix[positions]
+            center = np.asarray(rows.mean(axis=0)).ravel()
+            typicality = np.asarray(rows @ center).ravel()
+            shelves.append(
+                [
+                    self.products[positions[i]]
+                    for i in np.argsort(-typicality, kind="stable")
+                ]
+            )
+        return [p for row in zip_longest(*shelves) for p in row if p is not None]
 
     def search(self, occasion: str) -> list[Product]:
         return self.rank(Preferences.parse(occasion))
 
     def rank(self, prefs: Preferences) -> list[Product]:
-        query = prefs.query
-        words = [word for word in query.split() if word not in FILLER]
-        aliases, terms = expand(query)
-        if prefs.event and not terms:
-            aliases, terms = expand(prefs.event)
-        if not self.products or not (words or aliases or terms or prefs.keywords):
+        phrases = list(
+            dict.fromkeys(filter(None, (prefs.query, prefs.event, *prefs.keywords)))
+        )
+        words = [w for phrase in phrases for w in phrase.split() if w not in STOP_WORDS]
+        eligible = np.array(
+            [
+                i
+                for i, p in enumerate(self.products)
+                if prefs.permits(p.price, self.labels[i])
+            ],
+            dtype=int,
+        )
+        if not eligible.size:
             return []
+        if not words:
+            if prefs.ceiling is not None or prefs.excluded:
+                allowed = {self.products[i].id for i in eligible}
+                return [p for p in self.featured() if p.id in allowed]
+            return []
+        if all(len(set(word)) == 1 and len(word) > 3 for word in words):
+            return []
+        if self.vocabulary and not prefs.keywords:
+            concept = self.vocabulary.match(prefs.event or prefs.query)
+            if concept and concept not in phrases and self.semantic:
+                source, target = self.semantic.encoder.encode(
+                    [prefs.event or prefs.query, concept]
+                )
+                if source @ target >= 0.30:
+                    phrases.append(concept)
 
-        # Both vectors have unit length, so the dot product is cosine similarity.
-        vector = self.vectorizer.transform([" ".join([*words, *terms, *prefs.keywords])])
-        similarities = (self.matrix @ vector.T).toarray().ravel()
-        semantic_query = " ".join([*words, *prefs.keywords])
-        dense = self.semantic.scores(semantic_query) if self.semantic and semantic_query else None
-        # Require both absolute evidence and proximity to the best semantic hit.
-        cutoff = max(0.38, float(dense.max()) - 0.09) if dense is not None else 1
-        candidates = []
-        for i, product in enumerate(self.products):
-            title, doc = self.titles[i], self.documents[i]
-            label = f"{title} {clean(product.category)}"
-            if not prefs.permits(product.price, label):
-                continue
-            semantic = float(dense[i]) if dense is not None else 0
-            preference = any(contains(label, term) for term in prefs.keywords)
-            contextual = semantic >= cutoff and (not terms or len(words) >= 3 or prefs.keywords)
-            direct = any(contains(title, alias) for alias in aliases)
-            mention = any(contains(doc, alias) for alias in aliases)
-            affinity = next(
-                (
-                    max(0.2, 1 - rank * 0.045)
-                    for rank, term in enumerate(terms)
-                    if contains(title, term)
-                ),
-                0,
+        # Retrieve independently for each interpreted concept. A long request should
+        # not dilute a specific preference identified by the language model.
+        vectors = self.vectorizer.transform(phrases)
+        lexical = (self.matrix @ vectors.T).toarray().max(axis=1)
+        dense = np.zeros(len(self.products))
+        if self.semantic:
+            dense = np.maximum.reduce([self.semantic.scores(q) for q in phrases])
+        pool = set()
+        for channel in (lexical, dense):
+            order = np.argsort(-channel[eligible], kind="stable")
+            pool.update(eligible[order[:CANDIDATES_PER_CHANNEL]])
+        candidates = sorted(pool)
+        logits = np.full(len(candidates), -np.inf)
+        if self.reranker:
+            query = f"What is a good gift for {', '.join(phrases)}?"
+            logits = self.reranker.scores(
+                query, [self.documents[i] for i in candidates]
             )
-            literal = not terms and words and all(contains(doc, word) for word in words)
-            if not (direct or mention or affinity or preference or contextual or literal):
-                continue
-            score = (
-                3 * direct
-                + 1.15 * mention
-                + affinity
-                + 0.6 * similarities[i]
-                + 0.4 * contains(title, query)
-                + 0.9 * semantic
-                + 1.6 * preference
-                + 0.85 * bool(contextual)
-                + 0.55 * bool(literal)
-            )
-            candidates.append((float(score), product))
 
-        # Re-rank greedily to keep many near-identical categories out of the first row.
-        seen = Counter()
-        ranked = []
-        while candidates:
-            best = max(
-                range(len(candidates)),
-                key=lambda i: candidates[i][0] - 0.16 * seen[candidates[i][1].category],
+        # Absolute evidence keeps unrelated queries empty. Score fusion retains
+        # near-verbatim catalog matches as well as paraphrases found by the models.
+        dense_floor = max(MIN_DENSE_SIMILARITY, float(dense[eligible].max()) - 0.10)
+        # The retrieval encoder can confidently resolve a paraphrase even when the
+        # passage reranker is uncertain. Retain isolated, strong cosine matches.
+        runner_up = np.partition(dense[eligible], -2)[-2] if len(eligible) > 1 else 0
+        scores = []
+        lexical_words = set(words)
+        for i, logit in zip(candidates, logits):
+            document_words = set(clean(self.documents[i]).split())
+            coverage = len(lexical_words & document_words) / len(lexical_words)
+            literal = coverage == 1 or (lexical[i] >= 0.12 and coverage >= 0.5)
+            exact = any(
+                f" {q} " in f" {clean(self.products[i].title)} " for q in phrases
             )
-            _, product = candidates.pop(best)
-            seen[product.category] += 1
-            ranked.append(product)
-        return ranked
+            semantic_hit = dense[i] >= dense_floor and (
+                self.reranker is None or logit > -7
+                or (dense[i] >= .5 and dense[i] - runner_up >= .1)
+            )
+            if not (literal or exact or semantic_hit or logit >= MIN_PAIR_LOGIT):
+                continue
+            pair_score = 1 / (1 + np.exp(-np.clip(logit, -40, 40) / 2))
+            score = lexical[i] + dense[i] + pair_score + 0.35 * exact
+            scores.append((float(score), self.products[i]))
+        scores.sort(key=lambda row: -row[0])
+        return [product for _, product in scores]

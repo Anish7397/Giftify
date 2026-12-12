@@ -81,6 +81,7 @@ def normalize(row: dict) -> Product | None:
         category=str(label),
         title=" ".join(title.split()),
         description=identifier(row, "description", "shortDescription"),
+        short_description=identifier(row, "shortDescription"),
         brand=identifier(row, "brand"),
         price=row.get("price") if row.get("price") != "" else None,
         images=images(row),
